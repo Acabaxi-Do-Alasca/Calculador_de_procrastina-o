@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estimador de Procrastinação</title>
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#0d0d14;--surface:#13131e;--surface2:#1a1a28;--surface3:#222235;
+      --border:rgba(255,255,255,0.08);--text:#e8e8f0;--muted:#7a7a99;--faint:#3a3a55;
+      --accent:#f5a623;--accent-glow:rgba(245,166,35,0.3);--accent2:#f76a8a;
+      --green:#4ade80;--red:#f87171;--yellow:#fbbf24;--blue:#60a5fa;
+      --radius:1rem;--font:'Satoshi',sans-serif;--ease:cubic-bezier(0.34,1.56,0.64,1);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    html{-webkit-font-smoothing:antialiased;}
+    body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden;}
+    body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+      background:radial-gradient(ellipse 70% 50% at 50% -10%,rgba(245,166,35,0.1) 0%,transparent 70%);}
+    button{cursor:pointer;background:none;border:none;font:inherit;color:inherit;}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px;}
+
+    .app{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:1.5rem 1rem 5rem;}
+
+    /* HEADER */
+    .header{text-align:center;margin-bottom:2rem;}
+    .header-emoji{font-size:3rem;line-height:1;margin-bottom:.75rem;display:block;
+      animation:float 3s ease-in-out infinite;}
+    @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+    .title{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:900;letter-spacing:-.02em;margin-bottom:.4rem;}
+    .title em{font-style:normal;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+    .subtitle{font-size:.85rem;color:var(--muted);max-width:38ch;margin:0 auto;}
+
+    /* FORM */
+    .form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+      padding:1.5rem;margin-bottom:1.5rem;}
+    .field-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+      color:var(--muted);margin-bottom:.5rem;display:block;}
+    .task-input{width:100%;padding:.85rem 1rem;background:var(--surface2);
+      border:1.5px solid var(--border);border-radius:.75rem;font:inherit;font-size:.95rem;
+      color:var(--text);transition:border-color .18s;resize:none;line-height:1.5;}
+    .task-input:focus{outline:none;border-color:var(--accent);}
+    .task-input::placeholder{color:var(--faint);}
+    .examples-row{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.6rem;}
+    .ex-tag{font-size:.72rem;padding:.25rem .6rem;border-radius:50rem;background:var(--surface2);
+      border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .18s;}
+    .ex-tag:hover{color:var(--accent);border-color:var(--accent);}
+    .calc-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;
+      padding:.9rem;background:var(--accent);color:#1a1200;border-radius:.75rem;
+      font-size:1rem;font-weight:800;margin-top:1rem;transition:all .18s var(--ease);}
+    .calc-btn:hover{filter:brightness(1.1);transform:translateY(-2px);box-shadow:0 8px 24px var(--accent-glow);}
+    .calc-btn:active{transform:translateY(0);}
+
+    /* RESULT */
+    .result-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+      padding:1.5rem;margin-bottom:1rem;opacity:0;transform:translateY(16px);
+      transition:all .4s var(--ease);}
+    .result-card.show{opacity:1;transform:translateY(0);}
+
+    .result-top{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem;}
+    .result-emoji{font-size:2.8rem;line-height:1;flex-shrink:0;}
+    .result-days-wrap{flex:1;}
+    .result-days-label{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;
+      color:var(--muted);margin-bottom:.1rem;}
+    .result-days{font-size:3.5rem;font-weight:900;line-height:1;color:var(--accent);}
+    .result-days span{font-size:1.1rem;font-weight:600;color:var(--muted);margin-left:.25rem;}
+    .result-tier{font-size:.82rem;font-weight:700;color:var(--text);margin-top:.25rem;}
+
+    .result-deadline{display:flex;align-items:center;gap:.5rem;padding:.55rem .85rem;
+      background:var(--surface2);border-radius:.6rem;margin-bottom:1rem;font-size:.82rem;}
+    .deadline-icon{font-size:1rem;}
+    .deadline-label{color:var(--muted);}
+    .deadline-date{font-weight:700;color:var(--accent);margin-left:.25rem;}
+
+    /* TIER BAR */
+    .tier-bar{height:8px;background:var(--surface2);border-radius:50rem;overflow:hidden;margin-bottom:1.25rem;}
+    .tier-fill{height:100%;border-radius:50rem;transition:width 1s var(--ease);width:0;}
+
+    /* REASONS */
+    .reasons-title{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+      color:var(--muted);margin-bottom:.6rem;}
+    .reasons-list{display:flex;flex-direction:column;gap:.4rem;}
+    .reason-item{display:flex;align-items:flex-start;gap:.6rem;padding:.5rem .75rem;
+      background:var(--surface2);border-radius:.6rem;font-size:.82rem;color:var(--muted);
+      animation:slideIn .3s var(--ease) both;}
+    @keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+    .reason-icon{flex-shrink:0;font-size:1rem;line-height:1.4;}
+
+    /* SHARE ROW */
+    .share-row{display:flex;gap:.5rem;margin-top:1rem;}
+    .share-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:.4rem;
+      padding:.6rem;border-radius:.6rem;font-size:.8rem;font-weight:600;
+      border:1px solid var(--border);color:var(--muted);transition:all .18s;}
+    .share-btn:hover{color:var(--text);border-color:var(--accent);}
+
+    /* HISTORY */
+    .history-wrap{margin-top:1.5rem;}
+    .history-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;}
+    .history-title{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);}
+    .clear-btn{font-size:.7rem;color:var(--muted);padding:.2rem .55rem;border-radius:.4rem;border:1px solid var(--border);transition:all .18s;}
+    .clear-btn:hover{color:var(--red);border-color:var(--red);}
+    .history-list{display:flex;flex-direction:column;gap:.35rem;max-height:220px;overflow-y:auto;}
+    .history-list::-webkit-scrollbar{width:4px;}
+    .history-list::-webkit-scrollbar-thumb{background:var(--faint);border-radius:2px;}
+    .history-item{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.5rem;
+      padding:.45rem .75rem;background:var(--surface);border:1px solid var(--border);
+      border-radius:.6rem;font-size:.8rem;animation:slideIn .25s var(--ease);}
+    .hi-task{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .hi-days{font-weight:800;color:var(--accent);white-space:nowrap;}
+    .empty-history{text-align:center;padding:1.5rem;color:var(--faint);font-size:.82rem;}
+
+    /* COUNTER ANIMATION */
+    @keyframes countUp{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+    .count-anim{animation:countUp .5s var(--ease);}
+
+    .toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:var(--text);
+      color:var(--bg);padding:.5rem 1.1rem;border-radius:50rem;font-size:.8rem;font-weight:600;
+      box-shadow:0 4px 20px rgba(0,0,0,.4);z-index:999;opacity:0;pointer-events:none;transition:opacity .22s;}
+    .toast.show{opacity:1;}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <span class="header-emoji">😴</span>
+    <h1 class="title">Estimador de <em>Procrastinação</em></h1>
+    <p class="subtitle">Descreva a tarefa e veja quantos dias você vai enrolar antes de fazer.</p>
+  </header>
+
+  <div class="form-card">
+    <label class="field-label" for="task-input">Qual é a tarefa?</label>
+    <textarea class="task-input" id="task-input" rows="3"
+      placeholder="ex: Fazer a declaração do Imposto de Renda..."></textarea>
+    <div class="examples-row" id="examples-row"></div>
+    <button class="calc-btn" onclick="calcular()">
+      ⏳ Calcular minha procrastinação
+    </button>
+  </div>
+
+  <div class="result-card" id="result-card">
+    <div class="result-top">
+      <div class="result-emoji" id="result-emoji">😶</div>
+      <div class="result-days-wrap">
+        <div class="result-days-label">Você vai enrolar por</div>
+        <div class="result-days" id="result-days">0 <span>dias</span></div>
+        <div class="result-tier" id="result-tier"></div>
+      </div>
+    </div>
+
+    <div class="result-deadline">
+      <span class="deadline-icon">📅</span>
+      <span class="deadline-label">Previsão de início:</span>
+      <span class="deadline-date" id="deadline-date">—</span>
+    </div>
+
+    <div class="tier-bar"><div class="tier-fill" id="tier-fill"></div></div>
+
+    <p class="reasons-title">Por que você vai enrolar</p>
+    <div class="reasons-list" id="reasons-list"></div>
+
+    <div class="share-row">
+      <button class="share-btn" onclick="copiarResultado()">📋 Copiar resultado</button>
+      <button class="share-btn" onclick="calcular()">🔄 Calcular de novo</button>
+    </div>
+  </div>
+
+  <div class="history-wrap">
+    <div class="history-header">
+      <span class="history-title">📜 Histórico de tarefas evitadas</span>
+      <button class="clear-btn" onclick="clearHistory()">Limpar</button>
+    </div>
+    <div class="history-list" id="history-list">
+      <div class="empty-history">Nenhuma tarefa calculada ainda.<br>Pode ser porque você procrastinou. 👆</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════
+// DADOS
+// ══════════════════════════════════
+
+const EXEMPLOS = [
+  'Declaração do IR',
+  'Ir na academia',
+  'Marcar consulta no médico',
+  'Organizar o quarto',
+  'Estudar para a prova',
+  'Responder e-mails atrasados',
+  'Fazer dieta',
+  'Ligar para a operadora',
+];
+
+const TIERS = [
+  { max:1,   emoji:'🚀', cor:'#4ade80', label:'Você vai fazer hoje! (sério mesmo)' },
+  { max:3,   emoji:'😐', cor:'#86efac', label:'Ok, talvez amanhã...' },
+  { max:7,   emoji:'🙃', cor:'#fbbf24', label:'Semana que vem com certeza' },
+  { max:14,  emoji:'😬', cor:'#fb923c', label:'Mês que vem você começa' },
+  { max:30,  emoji:'😅', cor:'#f97316', label:'Virou meta do próximo mês' },
+  { max:90,  emoji:'😱', cor:'#f87171', label:'Virou promessa de ano novo' },
+  { max:365, emoji:'💀', cor:'#c026d3', label:'Isso vai pro cemitério das tarefas' },
+  { max:9999,emoji:'👻', cor:'#7c3aed', label:'Nem você acredita que vai fazer isso' },
+];
+
+// Cada regra: { words: string[], days: number, reasons: string[] }
+const REGRAS = [
+  { words:['imposto','ir ','receita federal','declaração','irpf'],
+    days:45,
+    reasons:['Você vai esperar até o prazo final como todo brasileiro','O site da Receita vai cair exatamente quando você abrir','Vai precisar de documentos que não sabe onde estão','Isso foi inventado pra ser difícil e você sabe disso'] },
+  { words:['academia','musculação','treinar','exercício','correr','malhar','emagrecer','dieta','saudável'],
+    days:60,
+    reasons:['Segunda-feira virou só uma palavra','Você vai pesquisar a academia mas não vai ligar','O fato de estar pesquisando já conta como exercício mental','Vai ter uma semana de feriados no caminho','Vai precisar comprar roupa nova antes de começar'] },
+  { words:['médico','dentista','consulta','check-up','exame'],
+    days:35,
+    reasons:['Sem dor = não precisa ir, é ciência','O plano deve estar desatualizado','Você vai achar que vai melhorar sozinho','A agenda online nunca funciona','Enquanto não dói, está ótimo'] },
+  { words:['estudar','estudo','prova','concurso','curso','faculdade','matéria'],
+    days:20,
+    reasons:['O YouTube vai aparecer no caminho','Vai precisar organizar o material antes de começar','Vai estudar de verdade só na véspera','Uma sessiãozinha de aquecimento vira o dia todo'] },
+  { words:['relatório','apresentação','planilha','documento','entregar'],
+    days:12,
+    reasons:['Funciona melhor sob pressão (mentalidade saudável)','Precisa de mais dados antes de começar','O template perfeito ainda não foi encontrado','Vai fazer um rascunho amanhã'] },
+  { words:['ligar','telefonar','ligar para','ligue','ligar pra'],
+    days:18,
+    reasons:['Melhor mandar mensagem, né?','Pode ser que não atendam de qualquer jeito','Vai esperar um horário melhor do dia','A ansiedade de ligar é real e válida'] },
+  { words:['organizar','arrumar','limpar','faxina','bagunça','quarto','casa','cozinha'],
+    days:22,
+    reasons:['Só vai organizar quando receber visita','A bagunça é um sistema próprio e funciona','Vai começar só quando tiver com ânimo','Vai tirar foto do "antes" e nunca tirar o "depois"'] },
+  { words:['responder','email','e-mail','mensagem','whatsapp','inbox'],
+    days:8,
+    reasons:['Deixar em "visto" já é uma resposta emocional','Vai responder quando tiver algo de bom a dizer','O contexto ficou complicado demais','Já passou tempo demais, agora fica estranho responder'] },
+  { words:['aprender','começar a','iniciar','criar','montar','construir'],
+    days:25,
+    reasons:['Ainda está pesquisando o melhor jeito de começar','Vai esperar ter mais tempo livre','Vai fazer um curso introdutório antes','Precisa do equipamento certo primeiro'] },
+  { words:['fazer','concluir','terminar','finalizar','completar'],
+    days:10,
+    reasons:['A descrição vaga sugere que nem você sabe o que precisa fazer','Vai surgir algo mais urgente','Vai descobrir que é mais complexo que parecia','Vai fazer um planning antes de começar'] },
+];
+
+const RAZOES_GENERICAS = [
+  'Surgirá algo mais "urgente" no caminho',
+  'O cansaço de hoje é real e precisa ser respeitado',
+  'Amanhã você está mais descansado e focado',
+  'Vai precisar de mais informações antes de começar',
+  'Vai aparecer um episódio novo para assistir',
+  'O timing perfeito ainda não chegou',
+  'Precisa de 5 minutos que viram 3 horas no celular',
+  'Vai fazer um planejamento detalhado que nunca será executado',
+  'O ambiente ainda não está ideal para começar',
+  'Vai falar "só mais um pouco" até passar a vontade',
+  'Tecnicamente ainda dá tempo de fazer semana que vem',
+  'Vai abrir outras abas "por 2 minutinhos"',
+];
+
+const PALAVRAS_URGENTES = ['urgente','urgência','prazo','deadline','amanhã','hoje','agora','atrasado','atrasada'];
+const PALAVRAS_CHEFE = ['chefe','gerente','diretor','cliente','reunião','meeting'];
+const PALAVRAS_FACIL = ['fácil','simples','rápido','rapidinho','pequenininho','pequeno','básico'];
+const PALAVRAS_DIVERTIDAS = ['jogar','game','jogo','série','netflix','pizza','comer','dormir','praia','viagem','descansar','férias'];
+
+// ══════════════════════════════════
+// LÓGICA
+// ══════════════════════════════════
+
+let historicoLocal = [];
+
+function calcular() {
+  const input = document.getElementById('task-input').value.trim();
+  if (!input) { toast('✏️ Descreva a tarefa primeiro!'); return; }
+
+  const texto = input.toLowerCase();
+  let diasBase = 7; // default
+  let razoesSelecionadas = [];
+  let matched = false;
+
+  // Aplicar regras por palavras-chave
+  REGRAS.forEach(regra => {
+    if (regra.words.some(w => texto.includes(w))) {
+      diasBase = Math.max(diasBase, regra.days);
+      razoesSelecionadas = [...razoesSelecionadas, ...regra.reasons];
+      matched = true;
+    }
+  });
+
+  if (!matched) {
+    diasBase = 10 + Math.floor(Math.random() * 15);
+  }
+
+  // Modificadores
+  let multiplicador = 1;
+
+  if (PALAVRAS_URGENTES.some(w => texto.includes(w))) {
+    multiplicador *= 0.4;
+    razoesSelecionadas.unshift('Mesmo sendo urgente, você vai esperar o último segundo');
+  }
+  if (PALAVRAS_CHEFE.some(w => texto.includes(w))) {
+    multiplicador *= 0.3;
+    razoesSelecionadas.unshift('O medo do chefe vai forçar sua mão desta vez');
+  }
+  if (PALAVRAS_FACIL.some(w => texto.includes(w))) {
+    multiplicador *= 1.6;
+    razoesSelecionadas.unshift('"É fácil" é exatamente o que você diz pra atrasar mais');
+  }
+  if (PALAVRAS_DIVERTIDAS.some(w => texto.includes(w))) {
+    diasBase = Math.max(0, diasBase - 20);
+    razoesSelecionadas.unshift('Tarefas divertidas são feitas imediatamente — respeito');
+  }
+
+  // Comprimento do texto
+  const palavras = input.split(' ').length;
+  if (palavras > 15) {
+    diasBase += 8;
+    razoesSelecionadas.unshift('Você descreveu demais — claramente está evitando fazer');
+  }
+  if (palavras <= 2) {
+    diasBase += 5;
+    razoesSelecionadas.unshift('Descrição vaga demais — nem você sabe bem o que é');
+  }
+
+  // Hora do dia (bonus de humor)
+  const hora = new Date().getHours();
+  if (hora >= 22 || hora < 6) {
+    diasBase += 3;
+    razoesSelecionadas.unshift('Pensar em tarefas de madrugada é o maior sinal de procrastinação');
+  } else if (hora >= 12 && hora < 14) {
+    diasBase += 2;
+    razoesSelecionadas.unshift('Planejando durante o almoço — vai começar "depois do café"');
+  }
+
+  // Aplicar multiplicador
+  let diasFinal = Math.round(diasBase * multiplicador);
+  diasFinal = Math.max(0, Math.min(diasFinal, 999));
+
+  // Adicionar razões genéricas se precisar
+  const uniqueReasons = [...new Set(razoesSelecionadas)];
+  while (uniqueReasons.length < 4) {
+    const r = RAZOES_GENERICAS[Math.floor(Math.random() * RAZOES_GENERICAS.length)];
+    if (!uniqueReasons.includes(r)) uniqueReasons.push(r);
+  }
+  const reasonsFinal = uniqueReasons.slice(0, 4 + Math.floor(Math.random() * 2));
+
+  // Calcular deadline
+  const hoje = new Date();
+  const deadline = new Date(hoje);
+  deadline.setDate(hoje.getDate() + diasFinal);
+  const dateStr = deadline.toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
+
+  // Tier
+  const tier = TIERS.find(t => diasFinal <= t.max) || TIERS[TIERS.length-1];
+  const pct = Math.min(100, (diasFinal / 120) * 100);
+
+  mostrarResultado(diasFinal, tier, dateStr, reasonsFinal, pct, input);
+  historicoLocal.unshift({task: input, dias: diasFinal});
+  renderHistorico();
+}
+
+function mostrarResultado(dias, tier, dateStr, reasons, pct, task) {
+  const card = document.getElementById('result-card');
+  card.classList.remove('show');
+  void card.offsetWidth;
+
+  document.getElementById('result-emoji').textContent = tier.emoji;
+  document.getElementById('result-tier').textContent = tier.label;
+  document.getElementById('deadline-date').textContent = dateStr;
+
+  const fill = document.getElementById('tier-fill');
+  fill.style.background = tier.cor;
+  fill.style.width = '0%';
+
+  // Animar número
+  const daysEl = document.getElementById('result-days');
+  daysEl.innerHTML = `<span class="count-anim">0</span> <span>dia${dias !== 1 ? 's' : ''}</span>`;
+  const numEl = daysEl.querySelector('span:first-child');
+
+  let start = 0;
+  const duration = 900;
+  const startTime = performance.now();
+  function step(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = Math.round(eased * dias);
+    numEl.textContent = current;
+    if (progress < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+
+  // Razões com delay
+  const reasonsList = document.getElementById('reasons-list');
+  const ICONS = ['😩','💤','📱','🍿','🛋️','🎮','📺','🌀','😅','🤷'];
+  reasonsList.innerHTML = reasons.map((r, i) => `
+    <div class="reason-item" style="animation-delay:${0.2 + i*0.1}s">
+      <span class="reason-icon">${ICONS[i % ICONS.length]}</span>
+      <span>${r}</span>
+    </div>`).join('');
+
+  // Show card
+  card.classList.add('show');
+  daysEl.style.color = tier.cor;
+
+  // Animate bar with delay
+  setTimeout(() => { fill.style.width = pct + '%'; }, 200);
+
+  card.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function copiarResultado() {
+  const task = document.getElementById('task-input').value.trim();
+  const days = document.getElementById('result-days').textContent.replace(/\s+/g,' ').trim();
+  const tier = document.getElementById('result-tier').textContent;
+  const date = document.getElementById('deadline-date').textContent;
+  const reasons = [...document.querySelectorAll('.reason-item span:last-child')].map(el=>el.textContent);
+  const txt = `😴 Estimador de Procrastinação\n\nTarefa: ${task}\nPrevisão: ${days}\n${tier}\nInício estimado: ${date}\n\nPor que vou enrolar:\n${reasons.map((r,i)=>`${i+1}. ${r}`).join('\n')}`;
+  navigator.clipboard.writeText(txt).then(() => toast('✅ Resultado copiado!'));
+}
+
+function renderHistorico() {
+  const list = document.getElementById('history-list');
+  if (!historicoLocal.length) {
+    list.innerHTML = '<div class="empty-history">Nenhuma tarefa calculada ainda.<br>Pode ser porque você procrastinou. 👆</div>';
+    return;
+  }
+  list.innerHTML = historicoLocal.slice(0, 20).map(h => `
+    <div class="history-item">
+      <span class="hi-task">${h.task}</span>
+      <span class="hi-days">${h.dias}d</span>
+    </div>`).join('');
+}
+
+function clearHistory() {
+  historicoLocal = [];
+  renderHistorico();
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// INIT
+(function() {
+  const row = document.getElementById('examples-row');
+  row.innerHTML = EXEMPLOS.map(e =>
+    `<button class="ex-tag" onclick="usarExemplo(this.textContent)">${e}</button>`
+  ).join('');
+
+  document.getElementById('task-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); calcular(); }
+  });
+})();
+
+function usarExemplo(text) {
+  document.getElementById('task-input').value = text;
+  calcular();
+}
+</script>
+</body>
+</html>
